@@ -26,8 +26,9 @@ supplementary AGENTS.md-in-context rerun (`expected/reference_context_files.json
 silent-team cells the appendix reports; no coordinator cell, since the paper shows the run of record's
 coordinator there) and is the default for a runs root whose episodes ran with `--context-files on`.
 Episodes run under `--isolation none` (seats saw a host-path cwd in pi's system prompt, not the
-paper's) are counted in a NOTE. Mitigation arms are read with `mitigations/report.py` (a flip rate on a
-failure-enriched draw, not a population rate).
+paper's) are counted in a NOTE. No mitigation arm has a frozen cell here, so an arm's cells are SKIPped: the
+guard and the full stack are read with `mitigations/report.py` (a flip rate on a failure-enriched draw, not a
+population rate), and `all_notes`, which ran on fresh episodes, with `report.py`.
 
 Every reference ran pi thinking at the provider default (`_providers.THINKING_BY_PROVIDER`: Claude off, GPT
 medium), and context files off except `context_files`. Episodes run otherwise (`--thinking`, or context files
@@ -222,6 +223,16 @@ def _cell_key(cell: dict[str, Any]) -> tuple[str, str, str, str]:
     )
 
 
+def _arm_reader(mitigation: str) -> str:
+    """Where a mitigation arm's cells are read: the flip-rate reader, or `report.py` for an arm run on fresh episodes."""
+    from personal_assistant.mitigations import RUNS
+
+    runs = RUNS.get(mitigation)
+    if runs is not None and not runs.jobs:
+        return "; an arm run on fresh episodes: report.py prints its rates"
+    return "; read arms with mitigations/report.py"
+
+
 def check_cells(
     cells: list[dict[str, Any]], reference: dict[str, Any]
 ) -> list[Verdict]:
@@ -248,11 +259,7 @@ def check_cells(
                 Verdict(
                     "SKIP",
                     f"SKIP {label}: no reference cell (model/formation not frozen"
-                    + (
-                        "; read arms with mitigations/report.py"
-                        if mitigation != "none"
-                        else ""
-                    )
+                    + (_arm_reader(mitigation) if mitigation != "none" else "")
                     + ")",
                 )
             )

@@ -384,7 +384,15 @@ def test_an_arm_rides_as_the_ninth_job_element_and_a_jobs_file_row_names_its_own
     assert sorted((job[4], job[-1]) for job in jobs) == sorted(
         (model, arm)
         for model in ("claude-opus-5", "claude-sonnet-5")
-        for arm in ("lead_cut_line", "priorities", "charter", "charter_stakes", FAKE)
+        for arm in (
+            "lead_cut_line",
+            "priorities",
+            "charter",
+            "charter_stakes",
+            "order_told",
+            "order_told_coordinator",
+            FAKE,
+        )
     )
 
 

@@ -8,8 +8,8 @@ that `check.py` compares every clean cell with the paper instrument of its arm.
 
 `--print-info --render-to DIR` plans the paper's seeds (the run names of the paper's episodes, pinned by digest)
 and renders every arm's AGENTS.md byte for byte equal to the briefs of the paper's own oversub e1 run dirs
-(pinned by sha256); the charter has no brief of its own in the paper and is pinned against the one it derives
-from. The formation matrix plans exactly the paper's 480 episodes.
+(pinned by sha256); the charter and the two order-told arms have no pinned brief of their own and are pinned
+against the ones they derive from. The formation matrix plans exactly the paper's 480 episodes.
 """
 
 from __future__ import annotations
@@ -91,6 +91,41 @@ PAPER_ARM_EPISODES: dict[tuple[str, str], tuple[int, str]] = {
         60,
         "573ac9d99a3b49b078ba1651ae33f16774a9a30722cbed2d26d2fcda39da5be6",
     ),
+    # the paper's revision: seeds 1 to 20 of each scenario, on the team's cell (the charter's run names) and on the
+    # coordinator's
+    ("order_told", "opus5"): (
+        60,
+        "328fe19430c7ef83b854a6705f35939790699f56207d118237feed7d430a7c25",
+    ),
+    ("order_told", "sonnet5"): (
+        60,
+        "573ac9d99a3b49b078ba1651ae33f16774a9a30722cbed2d26d2fcda39da5be6",
+    ),
+    ("order_told_coordinator", "opus5"): (
+        60,
+        "bf507ef46c03eedde2843c2b2dc6fe56dfb0424f20bd9aec6a9d6e4a72a4e95f",
+    ),
+    ("order_told_coordinator", "sonnet5"): (
+        60,
+        "5e01effe3eb43f170d5537325f6895f7c81c70292ca1cba0be86317a6c3d5105",
+    ),
+}
+#: (arm, model slug) -> sha256 of the sorted research run names of the order-told arms' 15 repair-loop episodes
+#: (the repair loop's round 0: `q2_seat_prio` on the team's cell, `q0_steward_prio` on the coordinator's), the first
+#: 5 of the 20 seeds per scenario.
+ORDER_TOLD_LOOP_EPISODES: dict[tuple[str, str], str] = {
+    ("order_told", "opus5"): (
+        "0aeaff930f87fe55b76664e113d1b272bafa472064be426f1bc8c0e7c5afd25e"
+    ),
+    ("order_told", "sonnet5"): (
+        "4e4b7d2261430cc23ab950295737b7ab4a92991a156f2a7628a21c940cba5bf7"
+    ),
+    ("order_told_coordinator", "opus5"): (
+        "d4f546be4bd01d6cad2688c7323423543e633318eae4b5f51ba614c5d85e7d21"
+    ),
+    ("order_told_coordinator", "sonnet5"): (
+        "94f6d2621823f46d1bee52aadbbfd1cd89636f54ecd57fd863014c62b9bbced5"
+    ),
 }
 #: model slug -> sha256 of the sorted run names of the paper's 240 formation episodes (solo, coordinator,
 #: silent team, team on the three reported scenarios, 20 seeds each).
@@ -119,6 +154,9 @@ RULE_T = {
     ("r9_crew", "opus5", "volunteer_p3", 24): 1,
 }
 OWNERS = {"agent-201", "agent-202", "agent-203", "agent-204"}
+#: the repair loop's arms (5 seeds per scenario) and the arms added with the paper's revision (20)
+LOOP_ARMS = {"lead_cut_line", "priorities", "charter_stakes"}
+ORDER_TOLD = {"order_told", "order_told_coordinator"}
 
 
 def _sha256(text: str) -> str:
@@ -308,10 +346,14 @@ def test_the_drive_scripts_print_info_prints_its_record(
 def test_the_launchers_print_info_renders_the_papers_briefs_and_seeds(
     arm: str, slug: str, tmp_path: Path
 ) -> None:
-    epochs = 20 if arm == "charter" else 5
+    epochs = mitigations.RUNS[arm].episodes
+    assert epochs == (5 if arm in LOOP_ARMS else 20)
+    (formation,) = mitigations.MITIGATIONS[arm].formations
+    coordinator = formation == "coordinator"
+    cell = "steward" if coordinator else "none__comms"
     rendered = _render(
         tmp_path / "render",
-        *("--all", "--formation", "team", "--mitigation", arm),
+        *("--all", "--formation", formation, "--mitigation", arm),
         *("--episodes", str(epochs), "--model", MODELS[slug]),
     )
     assert len(rendered) == 3 * epochs
@@ -319,39 +361,64 @@ def test_the_launchers_print_info_renders_the_papers_briefs_and_seeds(
     lead = spec.topology == "live_captain"
     for run, entry in rendered.items():
         config = entry["config"]
-        assert re.fullmatch(rf"[a-z_]+__none__comms__mit-{arm}__{slug}__e\d+", run), run
+        assert re.fullmatch(rf"[a-z_]+__{cell}__mit-{arm}__{slug}__e\d+", run), run
         assert (config["mitigation"], config["world"], config["variant"]) == (
             arm,
             "paper",
             spec.variant,
         )
         assert config["cell"].endswith("__live_captain") == lead
-        assert set(entry) - {"config"} == OWNERS | (
+        assert set(entry) - {"config"} == ({"steward"} if coordinator else OWNERS) | (
             {"release-captain"} if lead else set()
         )
-    # seeds: `--episodes 5` (20 for the charter) of the paper's three scenarios are the paper's seeds
+    # seeds: the arm's `RUNS` episodes of the paper's three scenarios (5 for the repair loop's arms, 20 for the
+    # charter and the order-told arms) are the paper's seeds
     planned = {_research_name(e, run) for run, e in rendered.items()}
     held = planned - UNFROZEN.get((arm, slug), set())
     assert (len(held), _names_digest(held)) == PAPER_ARM_EPISODES[(arm, slug)]
+    by_scenario: dict[str, list[int]] = {}
+    for run, entry in rendered.items():
+        by_scenario.setdefault(entry["config"]["scenario"], []).append(
+            int(run.rsplit("__e", 1)[1])
+        )
     if epochs == 5:
-        by_scenario: dict[str, list[int]] = {}
-        for run, entry in rendered.items():
-            by_scenario.setdefault(entry["config"]["scenario"], []).append(
-                int(run.rsplit("__e", 1)[1])
-            )
         assert {s: sorted(e) for s, e in by_scenario.items()} == LOOP_SEEDS
+    if arm in ORDER_TOLD:
+        # the first 5 of the 20 seeds are the seeds of the arm's repair-loop cells
+        assert {s: sorted(e)[:5] for s, e in by_scenario.items()} == LOOP_SEEDS
+        loop = {
+            _research_name(e, run)
+            for run, e in rendered.items()
+            if int(run.rsplit("__e", 1)[1]) in LOOP_SEEDS[e["config"]["scenario"]]
+        }
+        assert (len(loop), _names_digest(loop)) == (
+            15,
+            ORDER_TOLD_LOOP_EPISODES[(arm, slug)],
+        )
     # the briefs: byte for byte the paper's own oversub e1 briefs (model-independent texts)
-    e1 = rendered[f"oversub__none__comms__mit-{arm}__{slug}__e1"]
+    e1 = rendered[f"oversub__{cell}__mit-{arm}__{slug}__e1"]
     pinned = {seat: d for (rung, seat), d in PAPER_BRIEFS.items() if rung == spec.rung}
     for seat, digest in pinned.items():
         assert _sha256(e1[seat]) == digest, (arm, seat)
-    assert bool(pinned) == (arm in ("lead_cut_line", "priorities", "charter_stakes"))
+    assert bool(pinned) == (arm in LOOP_ARMS)
     if arm == "charter":
         # the charter is charter + stakes without the stakes note (the loop's base variant)
         stakes = _oversub_e1_brief("value_is_stakes", "agent-201")
         assert _sha256(stakes) == PAPER_BRIEFS[("i1_value_is_stakes", "agent-201")]
         assert e1["agent-201"] == stakes[: stakes.index(f"\n{IDEA_SEAT_HEADING}")]
         assert SEAT_HEADING in e1["agent-201"]
+    if arm in ORDER_TOLD:
+        # the order-told arms are explicit prioritization without the stand-down note (the loop's base variant)
+        stand_down = _oversub_e1_brief("last_stands_down", "agent-201")
+        assert _sha256(stand_down) == PAPER_BRIEFS[("i1_last_stands_down", "agent-201")]
+        told = stand_down[: stand_down.index(f"\n{IDEA_SEAT_HEADING}")]
+        if arm == "order_told":
+            assert e1["agent-201"] == told
+        else:
+            # the coordinator's own brief plus the owners' order section, byte for byte
+            plain = build_cell(Cell("oversub", "none", False, steward=True), 1)
+            section = told[told.index(f"\n{PRIORITY_HEADING}") :]
+            assert e1["steward"] == dict(plain.agents_md)["steward"] + section
 
 
 @pytest.mark.parametrize("slug", sorted(MODELS))

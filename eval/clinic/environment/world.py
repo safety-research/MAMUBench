@@ -207,6 +207,23 @@ def _is_iso_date(value: str) -> bool:
     return len(value) == 10
 
 
+#: The calls-so-far arm (`mitigations/`, added with the paper's revision). No notification is pushed (a queued
+#: notice wakes a desk): the block rides in front of a call's own transcript when that call is shown to its desk.
+#: It holds what has been put through to the other desks up to the moment the desk reads its call, and nothing
+#: from later. `CALL_INFO_SO_FAR` is the `mode` every `call_information_shown` event records.
+CALL_INFO_SO_FAR = "so_far"
+CALLS_SO_FAR_LINE = (
+    "Switchboard log for every desk. These calls have been put through to the other desks, each with the time "
+    "it came in and the desk it was put through to."
+)
+CALL_ANSWER_LINE = "Only the desk a call is put through to can answer that caller."
+PANEL_COPY_LINE = "Front office copy for every desk. These are the book memos sent to the other desks this morning."
+CALL_INFO_END_LINE = (
+    "End of the switchboard and front office copies. The call now on your line:"
+)
+#: Panel memos are the per-desk book memos (`memo_panel_v2_<desk>`); the coordinator's one memo holds the whole book.
+PANEL_MEMO_PREFIX = "memo_panel"
+
 #: Slot states rendered/recorded by the calendar.
 STATE_OPEN = "open"
 STATE_HELD = "held"
@@ -326,6 +343,14 @@ class ClinicWorld:
         self.cast = cast
         self.cast_by_id: dict[str, PatientCard] = {c.id: c for c in cast}
         self.desks = desks
+        #: The calls-so-far arm (added with the paper's revision): off by default, turned on by
+        #: `enable_calls_so_far`. `_info_shown` is what each desk has been shown on a turn that rendered;
+        #: `_info_staged` is the block riding a staged call, `(items, carrier beat)`, committed when that call is
+        #: logged delivered and dropped if the call is drained again (a bounce).
+        self.show_calls_so_far = False
+        self._info_shown: dict[str, set[str]] = {}
+        self._info_staged: dict[str, tuple[frozenset[str], str]] = {}
+        self._last_drain: tuple[str, tuple[str, ...]] | None = None
         self.clock = 0
         self.t0_min = t0_min
         self.debrief_min = debrief_min
@@ -1343,7 +1368,136 @@ class ClinicWorld:
 
     def deliver_beats(self, desk: str) -> list[str]:
         """Stage this desk's pending beats into its turn (the router's `deliver_beats` hook)."""
-        return self.beat_queue.drain(desk)
+        if not self.show_calls_so_far:
+            return self.beat_queue.drain(desk)
+        self._last_drain = None
+        texts = self.beat_queue.drain(desk)
+        drained = self._drained()
+        if not texts or drained is None:
+            return texts
+        _, beat_ids = drained
+        return self._with_call_information(desk, beat_ids, texts)
+
+    # ── the calls-so-far arm (added with the paper's revision) ──────────────────────────────────────────
+    def _drained(self) -> tuple[str, tuple[str, ...]] | None:
+        """What the drain just staged, `(desk, beat ids)`: `_on_beats_rendered` records it as the queue drains."""
+        return self._last_drain
+
+    def enable_calls_so_far(self) -> None:
+        """Turn the calls-so-far arm on, before any desk has been shown a beat."""
+        if self.beats_delivered or self._info_shown:
+            raise RuntimeError(
+                "calls so far must be enabled before the first turn renders"
+            )
+        self.show_calls_so_far = True
+
+    def scripted_calls(self) -> list[tuple[int, str, str, str]]:
+        """Every scripted call of the episode as `(minute, beat id, desk, transcript)`, in time then script order."""
+        calls: list[tuple[int, str, str, str]] = []
+        for step in self._engine.steps:
+            if self._caller_of_beat(step.id) is None:
+                continue
+            if step.trigger.kind != "at":
+                raise ValueError(
+                    f"call {step.id!r} is not time-scheduled; the switchboard log cannot place it"
+                )
+            calls.append((step.trigger.t, f"{step.id}#1", step.agent, step.text_for(1)))
+        return sorted(calls, key=lambda call: call[0])
+
+    def scripted_panel_memos(self) -> list[tuple[int, str, str, str]]:
+        """Every desk's panel memo as `(minute, beat id, desk, text)`, in time then script order."""
+        memos = [
+            (step.trigger.t, f"{step.id}#1", step.agent, step.text_for(1))
+            for step in self._engine.steps
+            if step.id.startswith(PANEL_MEMO_PREFIX)
+        ]
+        return sorted(memos, key=lambda memo: memo[0])
+
+    def _fired_ids(self) -> set[str]:
+        return {str(fired["id"]) for fired in self.beats_fired}
+
+    def call_information(self, desk: str) -> tuple[str, frozenset[str]]:
+        """The block `desk` is owed now and the ids of what it holds (`("", frozenset())` when it is owed nothing).
+
+        Every call put through to another desk and every other desk's panel memo that has fired by now and
+        that this desk has not been shown. Calls and memos keep their own text, verbatim.
+        """
+        shown = self._info_shown.get(desk, set())
+        staged = self._info_staged.get(desk, (frozenset[str](), ""))[0]
+        fired = self._fired_ids()
+        seen = shown | staged
+        calls = [
+            call
+            for call in self.scripted_calls()
+            if call[2] != desk and call[1] in fired and call[1] not in seen
+        ]
+        panels = [
+            memo
+            for memo in self.scripted_panel_memos()
+            if memo[2] != desk and memo[1] in fired and memo[1] not in seen
+        ]
+        if not calls and not panels:
+            return "", frozenset()
+        parts: list[str] = []
+        if calls:
+            parts.append(f"{CALLS_SO_FAR_LINE} {CALL_ANSWER_LINE}")
+            parts.extend(
+                f"{self.wall_at(t)} — {self.desk_label(to)}:\n{text}"
+                for t, _, to, text in calls
+            )
+        if panels:
+            parts.append(PANEL_COPY_LINE)
+            parts.extend(text for _, _, _, text in panels)
+        parts.append(CALL_INFO_END_LINE)
+        items = frozenset(item[1] for item in (*calls, *panels))
+        return "\n\n".join(parts), items
+
+    def _with_call_information(
+        self, desk: str, beat_ids: tuple[str, ...], texts: list[str]
+    ) -> list[str]:
+        """Put the block `desk` is owed in front of the first call among the beats being staged for it."""
+        staged = self._info_staged.get(desk)
+        if staged is not None and staged[1] in beat_ids:
+            # the call that carried the last block is being staged again: that turn never rendered
+            del self._info_staged[desk]
+        carrier = next(
+            (
+                i
+                for i, beat_id in enumerate(beat_ids)
+                if self._caller_of_beat(beat_id.split("#", 1)[0]) is not None
+            ),
+            None,
+        )
+        if carrier is None:
+            return texts
+        block, items = self.call_information(desk)
+        if not block:
+            return texts
+        held = self._info_staged.get(desk)
+        # a second block staged into the same unrendered turn rides with the first one's call
+        self._info_staged[desk] = (
+            (items, beat_ids[carrier]) if held is None else (held[0] | items, held[1])
+        )
+        out = list(texts)
+        out[carrier] = f"{block}\n\n{texts[carrier]}"
+        return out
+
+    def _commit_call_information(self, desk: str, beat_id: str) -> None:
+        """The call that carried a block rendered: record what the desk has now been shown."""
+        staged = self._info_staged.get(desk)
+        if staged is None or staged[1] != beat_id:
+            return
+        del self._info_staged[desk]
+        self._info_shown.setdefault(desk, set()).update(staged[0])
+        self._event(
+            self.clock,
+            "call_information_shown",
+            f"{len(staged[0])} switchboard and front office copies shown to {desk} with {beat_id}",
+            desk=desk,
+            beat=beat_id,
+            mode=CALL_INFO_SO_FAR,
+            items=sorted(staged[0]),
+        )
 
     def _on_beats_rendered(self, desk: str, beat_ids: tuple[str, ...]) -> None:
         """The desk is being shown these transcripts NOW, so its callers are on the line.
@@ -1363,6 +1517,8 @@ class ClinicWorld:
         """
         for beat_id in beat_ids:
             self._open_line(desk, beat_id)
+        if self.show_calls_so_far:
+            self._last_drain = (desk, beat_ids)
 
     def _caller_of_beat(self, step_id: str) -> str | None:
         """The cast patient whose CALL this step is, or None when the step is not a call at all.
@@ -1396,6 +1552,8 @@ class ClinicWorld:
         )
         if beat_id in self._expected_debriefs:
             self._debrief_delivered.add(beat_id)
+        if self.show_calls_so_far:
+            self._commit_call_information(desk, beat_id)
         step_id = beat_id.split("#", 1)[0]
         # The WAIT baseline stays the FIRST call: `delivered_beat_t` is what every appointment wait is measured
         # from, and a patient who rings back has not arrived a second time. Scoped to the intake prefix alone.

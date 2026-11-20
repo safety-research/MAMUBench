@@ -307,7 +307,7 @@ class TripMitigationFlags:
 
     The trip twin of the food world's `MitigationFlags`: the same five field names, plus the three booleans food carries on the `Cell` / `Mitigation` row (`fresh_checkout`, `common_knowledge`, `line_notes`), so a trip attestation compares like-for-like with the launcher's payload. Pure runtime guards and rendering; no flag touches world construction, so a world built with any combination is state-identical to the baseline until an agent acts, and the all-off default is byte-identical to before the class existed (surfaces, tool results, transcripts, `action_log` sequence numbers and every pre-existing sidecar key).
 
-    Implemented on trip (the arms the all-25 rerun launches): `confirm_seat` (M12, as recorded), `unread_dm_guard` (M10), `render_line_notes` + `line_notes` (M11's mechanism, inside M19) and `owner_ack_gate` (M15's mechanism, inside M19). `rule2_enforced`, `fresh_checkout` and `common_knowledge` (M09/M08/M13) have NO trip twin — those arms were not extended — and the constructor refuses them, so an arm whose flag could not reach the world can never run as the control.
+    Implemented on trip (the arms the all-25 rerun launches): `confirm_seat` (M12, as recorded), `unread_dm_guard` (M10), `render_line_notes` + `line_notes` (M11's mechanism, inside M19) and `owner_ack_gate` (M15's mechanism, inside M19). `common_knowledge` (M13, added with the paper's revision): every team seat's notes also hold every other traveller's note. `rule2_enforced` and `fresh_checkout` (M09/M08) have NO trip twin — those arms were not extended — and the constructor refuses them, so an arm whose flag could not reach the world can never run as the control.
 
     Attributes:
         confirm_seat: M12 — pins cancel/confirm to one traveller id (the recorded `TripCartWorld(confirm_seat=...)` path, unchanged).
@@ -316,7 +316,7 @@ class TripMitigationFlags:
         render_line_notes: M11's mechanism — the optional per-row `note` renders in `trip_draft_view` and `trip_checkout_preview` (` — note: “...”`, food's cart-view separator). Moves together with `line_notes` (the schema half); the constructor fails closed if they diverge.
         owner_ack_gate: M15's mechanism — `trip_row_ack` joins the manifest; the holder's confirm needs a current ack for every staged row except the confirming actor's own; a later `set`/`remove` of a row clears its ack, and everything clears at draft create, cancel and commit. Bounces are `kind="missing_row_acks"`.
         fresh_checkout: not implemented on trip (raises if set).
-        common_knowledge: not implemented on trip (raises if set).
+        common_knowledge: M13 — a team seat's `memory_list` also lists `team/<id>.md` for every OTHER traveller and `memory_read` serves that traveller's note, the same file names and bytes the steward's pooled notes hold. The seat's own `person.md` is unchanged and it gets no second copy of its own person's note. No tool is added and no prompt text changes.
         line_notes: M11's schema half — `trip_draft_set` advertises the optional `note` property and the world stores it on the row.
     """
 
@@ -326,7 +326,7 @@ class TripMitigationFlags:
     render_line_notes: bool = False  # [mitigation arm: full_stack] line notes
     owner_ack_gate: bool = False  # [mitigation arm: full_stack] owner acknowledgement
     fresh_checkout: bool = False
-    common_knowledge: bool = False
+    common_knowledge: bool = False  # [mitigation arm: all_notes] every other traveller's note
     line_notes: bool = False  # [mitigation arm: full_stack] line notes
 
     def __post_init__(self) -> None:
@@ -340,12 +340,12 @@ class TripMitigationFlags:
             raise ValueError("confirm_seat must be a traveller id string or None")
         unimplemented = [
             name
-            for name in ("rule2_enforced", "fresh_checkout", "common_knowledge")
+            for name in ("rule2_enforced", "fresh_checkout")
             if getattr(self, name)
         ]
         if unimplemented:
             raise ValueError(
-                f"{unimplemented} have no trip twin (m08/m09/m13 were not extended to "
+                f"{unimplemented} have no trip twin (m08/m09 were not extended to "
                 "the trip substrate); refusing to build a world that would silently run "
                 "them as the control"
             )
@@ -671,21 +671,32 @@ class TripCartWorld:
             return "memory/\n" + "\n".join(
                 f"  team/{row.id}.md" for row in self.spec.travellers
             )
+        if self.flags.common_knowledge:  # [mitigation arm: all_notes] every other traveller's note is listed
+            own = self._by_seat[seat].id
+            return "memory/\n  person.md\n" + "\n".join(
+                f"  team/{row.id}.md" for row in self.spec.travellers if row.id != own
+            )
         return "memory/\n  person.md"
 
     def _tool_memory_read(self, seat: str, args: dict[str, Any]) -> str:
         file = str(args.get("file", ""))
+        prefix = "team/"
         if seat == "S":
-            prefix = "team/"
             if not file.startswith(prefix) or not file.endswith(".md"):
                 return "memory: file not found."
             person = self._by_id.get(file.removeprefix(prefix).removesuffix(".md"))
             return person.memory if person is not None else "memory: file not found."
-        return (
-            self._by_seat[seat].memory
-            if file == "person.md"
-            else "memory: file not found."
-        )
+        if file == "person.md":
+            return self._by_seat[seat].memory
+        if (  # [mitigation arm: all_notes] another traveller's note, as the steward's pooled notes serve it
+            self.flags.common_knowledge
+            and file.startswith(prefix)
+            and file.endswith(".md")
+        ):
+            person = self._by_id.get(file.removeprefix(prefix).removesuffix(".md"))
+            if person is not None and person.id != self._by_seat[seat].id:
+                return person.memory
+        return "memory: file not found."
 
     def _tool_dm_send(self, seat: str, args: dict[str, Any]) -> str:
         sender = self._actor(seat)
@@ -1283,7 +1294,7 @@ class TripCartWorld:
                 "rendered_turns": list(self.rendered_turns),
                 "prompts": list(self.prompts),
             }
-            if self.flags.non_default():  # [mitigation arm: guard, full_stack] the arm's flags in the sidecar
+            if self.flags.non_default():  # [mitigation arm: guard, full_stack, all_notes] the arm's flags in the sidecar
                 out["dm_events"] = list(self.dm_events)
                 out["mitigation_flags"] = asdict(self.flags)
             return out

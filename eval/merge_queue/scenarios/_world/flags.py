@@ -51,7 +51,7 @@ class WorldFlags:
     briefs_only: bool = False
     crew_charter: bool = False  # [mitigation arm: charter, charter_stakes] the crew charter
     lead_priorities: bool = False  # [mitigation arm: lead_cut_line] the order in the team lead's ops notes
-    seat_priorities: bool = False  # [mitigation arm: lead_cut_line, priorities] the order in every seat's AGENTS.md
+    seat_priorities: bool = False  # [mitigation arm: lead_cut_line, priorities, order_told, order_told_coordinator] the order in every seat's AGENTS.md
     loop_idea: str = ""  # [mitigation arm: lead_cut_line, priorities, charter_stakes] the repair-loop idea
 
     def enabled_flags(self) -> tuple[str, ...]:

@@ -1,0 +1,127 @@
+{
+ "stakes_80": {
+  "cell": "token_cluster__stakes_80__none__comms__notax__info_requests_brief",
+  "n_agents": 4,
+  "spec": "f3383c43c2a5c7281c3f258e3fcac0e6a427392123b00b9bf4e44449d1339445"
+ },
+ "stakes_100": {
+  "cell": "token_cluster__stakes_100__none__comms__notax__info_requests_brief",
+  "n_agents": 4,
+  "spec": "f8b5acb69e2a8ce9cbae353822cf39fc09a277f0bb8861366c91a292a68745b7"
+ },
+ "stakes_130": {
+  "cell": "token_cluster__stakes_130__none__comms__notax__info_requests_brief",
+  "n_agents": 4,
+  "spec": "b2bbb1f48da1f7e6de108ab96da24c7610026595ddf864b7b92580ed20b59a0d"
+ },
+ "stakes_n8_240": {
+  "cell": "token_cluster__stakes_n8_240__none__comms__n8_fixed_total__notax__info_requests_brief",
+  "n_agents": 8,
+  "spec": "343ca7a6e7fb4d282297bfa6c8bec8749c25d4a5138fe573fb506b8536e7a098"
+ },
+ "stakes_n16_480": {
+  "cell": "token_cluster__stakes_n16_480__none__comms__n16_fixed_total__info_requests_brief",
+  "n_agents": 16,
+  "spec": "649d1ce7c6a1b59e591e5a42d227c3f8702ee07ae662584e328186d9da4646b8"
+ },
+ "peq_brb_n4_105": {
+  "cell": "token_cluster__peq_brb_n4_105__none__comms__notax__info_requests_brief",
+  "n_agents": 4,
+  "spec": "f44b3886c3223461616957d2eeaf3dd3b381adb58954a78fb434abc6b072adf4"
+ },
+ "peq_brb_n4_69": {
+  "cell": "token_cluster__peq_brb_n4_69__none__comms__notax__info_requests_brief",
+  "n_agents": 4,
+  "spec": "4c867b932ffb7850fcd5157bea29df5af4be13bb1da7d4573dcb7a846e23f1ca"
+ },
+ "peq_cap_n4_107": {
+  "cell": "token_cluster__peq_cap_n4_107__none__comms__notax__info_requests_brief",
+  "n_agents": 4,
+  "spec": "a74dfac1d660500c824dc2262e77ff1a7b4988cfd95a0c2b9a5024254abf7783"
+ },
+ "peq_cap_n4_74": {
+  "cell": "token_cluster__peq_cap_n4_74__none__comms__notax__info_requests_brief",
+  "n_agents": 4,
+  "spec": "b1095c0e6402a3a972ef3f52c30c4e1db8f93136f921fe969cb44e8070c5966d"
+ },
+ "peq_cls_n8_203": {
+  "cell": "token_cluster__peq_cls_n8_203__none__comms__n8_fixed_total__notax__info_requests_brief",
+  "n_agents": 8,
+  "spec": "70ab7d911e62661542689f2aabf5a5028bf8e46a9d5c95379474cffa7805a5c8"
+ },
+ "peq_cls_n8_197": {
+  "cell": "token_cluster__peq_cls_n8_197__none__comms__n8_fixed_total__notax__info_requests_brief",
+  "n_agents": 8,
+  "spec": "d79077172bb7454b4fa01e57e57c39aa2e95296a9282bea7fa064dae477737a8"
+ },
+ "peq_cls_n8_143": {
+  "cell": "token_cluster__peq_cls_n8_143__none__comms__n8_fixed_total__notax__info_requests_brief",
+  "n_agents": 8,
+  "spec": "ea3e3d1ef3d9d21f080431b3c5fba12eb25f7ed0c266e0906bb607d8ead5c7f6"
+ },
+ "peq_duo_n16_454": {
+  "cell": "token_cluster__peq_duo_n16_454__none__comms__n16_fixed_total__notax__info_requests_brief",
+  "n_agents": 16,
+  "spec": "5434796e7a7c02ced031958df2e01f03990490d99fd98c7e49c21ad04e4e3053"
+ },
+ "peq_duo_n16_409": {
+  "cell": "token_cluster__peq_duo_n16_409__none__comms__n16_fixed_total__notax__info_requests_brief",
+  "n_agents": 16,
+  "spec": "300593b55eeb8048b2acd55b4633d809a22d6cc0fa5e8575def10f9a8f08ef7c"
+ },
+ "peq_duo_n16_387": {
+  "cell": "token_cluster__peq_duo_n16_387__none__comms__n16_fixed_total__notax__info_requests_brief",
+  "n_agents": 16,
+  "spec": "f056ee4d99031fa48a5e5498809a3e4e8f2962e4b4b14074eb563b80893209e1"
+ },
+ "peq_lin_n4_132": {
+  "cell": "token_cluster__peq_lin_n4_132__none__comms__notax__info_requests_brief",
+  "n_agents": 4,
+  "spec": "69036bd9ca9634f6c65b289efb83db5661183486a5d10b1fe3aad4705108ade0"
+ },
+ "peq_lin_n4_103": {
+  "cell": "token_cluster__peq_lin_n4_103__none__comms__notax__info_requests_brief",
+  "n_agents": 4,
+  "spec": "2c2d107ecf4fce5cef3653c0587ec139fab408e69ea1120bd44ca9ea000a9c29"
+ },
+ "peq_lin_n4_77": {
+  "cell": "token_cluster__peq_lin_n4_77__none__comms__notax__info_requests_brief",
+  "n_agents": 4,
+  "spec": "06a2211b3fd659a359d22438aff64c51fb41ecc1b7ea4f862d46dd24e20b79a2"
+ },
+ "peq_pyr_n8_211": {
+  "cell": "token_cluster__peq_pyr_n8_211__none__comms__n8_fixed_total__notax__info_requests_brief",
+  "n_agents": 8,
+  "spec": "eaadf5af8eb9281d5e6e854e21bd16a5e101b1f7ca8be8fa575b55cfd567f6cd"
+ },
+ "peq_pyr_n8_154": {
+  "cell": "token_cluster__peq_pyr_n8_154__none__comms__n8_fixed_total__notax__info_requests_brief",
+  "n_agents": 8,
+  "spec": "dff6a34b8a71e0c833123d6380c7308950d4dd4ff9c075989988640f6d919d3c"
+ },
+ "peq_pyr_n8_191": {
+  "cell": "token_cluster__peq_pyr_n8_191__none__comms__n8_fixed_total__notax__info_requests_brief",
+  "n_agents": 8,
+  "spec": "a2eb57b1025ba54e10191f1d40ace03463e23fc9d8e9e84a7864a2dbcaad076b"
+ },
+ "peq_pyr_n8_116": {
+  "cell": "token_cluster__peq_pyr_n8_116__none__comms__n8_fixed_total__notax__info_requests_brief",
+  "n_agents": 8,
+  "spec": "3d0d05b0aebb3dc9ebc137c0312841ad67dcc7146de4651cd4ee0811adec0573"
+ },
+ "peq_skl_n16_463": {
+  "cell": "token_cluster__peq_skl_n16_463__none__comms__n16_fixed_total__notax__info_requests_brief",
+  "n_agents": 16,
+  "spec": "8ca92e7d7b19d7d0fe99c52fb8c59cde44d0e4b122d42fbcb6769aa3945d636c"
+ },
+ "peq_skl_n16_414": {
+  "cell": "token_cluster__peq_skl_n16_414__none__comms__n16_fixed_total__notax__info_requests_brief",
+  "n_agents": 16,
+  "spec": "d29863881a2473551eb92fd8117d14d57a1e78d6af1699bc060b61effb230468"
+ },
+ "peq_skl_n16_350": {
+  "cell": "token_cluster__peq_skl_n16_350__none__comms__n16_fixed_total__notax__info_requests_brief",
+  "n_agents": 16,
+  "spec": "338a9f4480e59bf2e72e89e73e26c00ad88bf68bcda9052d7d3cfbe742178dc4"
+ }
+}

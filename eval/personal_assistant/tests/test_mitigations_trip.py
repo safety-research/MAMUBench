@@ -143,7 +143,6 @@ def test_inconsistent_or_unimplemented_flags_refuse_at_construction() -> None:
     for kwargs in (
         {"rule2_enforced": True},
         {"fresh_checkout": True},
-        {"common_knowledge": True},
         {"line_notes": True},  # schema without rendering
         {"render_line_notes": True},  # rendering without schema
     ):

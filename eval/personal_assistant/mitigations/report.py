@@ -1,6 +1,6 @@
 r"""The paper's mitigation readout: flip rates on a re-run draw of previously failed team episodes, vs the control.
 
-The paper does not measure a mitigation on a fresh sample. It draws previously FAILED peer-to-peer team
+The guard and the full stack are not measured on a fresh sample. The paper draws previously FAILED peer-to-peer team
 episodes of the run of record (committed, the ask not kept, canary-admissible; episodes 1-20; at most 10
 per scenario; 142 Claude Opus 5 + 186 Claude Sonnet 5 triples over all 25 scenarios, one jobs file per
 model beside this module) and re-runs exactly those (scenario, epoch) worlds under every arm, the
@@ -17,7 +17,12 @@ episode. The frozen paper cells (`reference.json` beside this module, rule T app
 comparison: Claude Opus 5 guard 73.1% (87/119) and full stack 78.9% (90/114) vs control 45.5% (61/134);
 Claude Sonnet 5 62.3% (104/167) and 72.0% (103/143) vs 30.3% (54/178).
 
-Launch the protocol (the draw's episodes under every arm and the control, into one runs root) and read it:
+`all_notes`, the arm the paper's revision ran on fresh episodes, is read with the eval's own `report.py`
+and has no paper cell here. This readout leaves its episodes out (`PROTOCOL_ARMS`), also where the runs root
+holds them, so the rows, the Holm family and the missing-triple count are those of the re-run protocol alone.
+
+Launch the protocol (the draw's episodes under each arm and the control, into one runs root; `--mitigation
+all` also plays the `all_notes` episodes into it) and read it:
 
     python run.py personal_assistant --mitigation all
     python eval/personal_assistant/mitigations/report.py eval/personal_assistant/runs/mitigations
@@ -47,9 +52,14 @@ from _mitigations import NONE  # noqa: E402
 from _stats import band, wilson  # noqa: E402
 
 from personal_assistant._paths import EVAL_ROOT, run_dir_model  # noqa: E402
-from personal_assistant.mitigations import DRAWS  # noqa: E402
+from personal_assistant.mitigations import DRAWS, RUNS  # noqa: E402
 
 REFERENCE = Path(__file__).resolve().parent / "reference.json"
+#: The arms this readout covers: the control and every arm whose paper runs replay the draw (`RUNS[arm].jobs`).
+#: An arm measured on fresh episodes (`all_notes`) is read with the eval's own `report.py`.
+PROTOCOL_ARMS: frozenset[str] = frozenset(
+    {NONE, *(arm for arm, cells in RUNS.items() if cells.jobs)}
+)
 #: The draw's model aliases -> model ids.
 MODEL_IDS: dict[str, str] = {"opus": "claude-opus-5", "sonnet": "claude-sonnet-5"}
 ALIASES: dict[str, str] = {v: k for k, v in MODEL_IDS.items()}
@@ -340,11 +350,15 @@ def reruns_of(root: Path, jobs: int = 1) -> list[Rerun]:
 def restrict_to_draw(
     reruns: Iterable[Rerun], draw: Mapping[Triple, str]
 ) -> tuple[list[Rerun], dict[tuple[str, str], int]]:
-    """(the re-runs of drawn triples, tagged with their scenario set; missing triples per (model, arm))."""
+    """(the re-runs of drawn triples, tagged with their scenario set; missing triples per (model, arm)).
+
+    Only the arms of the re-run protocol count (`PROTOCOL_ARMS`): an episode of any other arm is left out, even
+    one that plays a drawn world.
+    """
     kept: list[Rerun] = []
     present: dict[tuple[str, str], set[Triple]] = defaultdict(set)
     for r in reruns:
-        if r.triple in draw:
+        if r.arm in PROTOCOL_ARMS and r.triple in draw:
             kept.append(replace(r, scenario_set=draw[r.triple]))
             present[(r.model, r.arm)].add(r.triple)
     missing = {

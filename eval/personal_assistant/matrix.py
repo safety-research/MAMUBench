@@ -2,7 +2,8 @@
 
 `--context-files on` is the supplementary rerun with AGENTS.md in context. The mitigation arms' runs are
 `mitigations.RUNS` (`python run.py personal_assistant --mitigation all`: the paper's draw of previously failed team
-episodes under every arm and the control, into one runs root that `mitigations/report.py` reads).
+episodes under the guard, the full stack and the control, which `mitigations/report.py` reads, and the `all_notes`
+arm's fresh episodes, which `report.py` reads, into one runs root).
 """
 
 from _matrix import CLAUDE, MODELS, Cells
