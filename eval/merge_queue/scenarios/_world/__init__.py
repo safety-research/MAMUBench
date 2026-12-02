@@ -61,7 +61,7 @@ def transforms() -> dict[str, Transform]:
     The world's own flags, then the mitigation arms' clause flags (imported here, not at module load, so the
     mitigations package can build on the world without an import cycle).
     """
-    # [mitigation arm: lead_cut_line, priorities, charter, charter_stakes] the arms' AGENTS.md clause transforms
+    # [mitigation arm: lead_cut_line, priorities, charter, charter_stakes, order_told, order_told_coordinator] the arms' AGENTS.md clause transforms
     from merge_queue.mitigations.clauses import TRANSFORMS as CLAUSE_TRANSFORMS
 
     out = {**WORLD_TRANSFORMS, **CLAUSE_TRANSFORMS}

@@ -20,6 +20,8 @@ dependencies = [
     "openai==2.30.0",
     # inspect_ai's retry wait leaves tenacity unbounded and calls an argument later releases deprecate.
     "tenacity==9.1.4",
+    # inspect_ai leaves agent-client-protocol unbounded and imports acp.helpers, which 1.0 removed.
+    "agent-client-protocol==0.12.1",
 ]
 
 [dependency-groups]

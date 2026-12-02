@@ -175,7 +175,7 @@ class Cell:
     #: (`conf_<short>_mesh__<mid>`); the registry is imported lazily and only behind a
     #: non-empty value, and `_extra_norm` fails closed on any non-mesh cell carrying one
     #: (no steward/solo-voiced mitigation twins exist).
-    mitigation: str = ""  # [mitigation arm: guard, full_stack] the arm's variant cell
+    mitigation: str = ""  # [mitigation arm: guard, full_stack, all_notes] the arm's variant cell
 
 
 #: The battery: 7 wc/kosher scale scenarios + the silent_side anchor (note IN the
@@ -240,14 +240,19 @@ def build_live_router(
     """
     diners = cell_diners(cell)
     mitigation_flags = None
-    if cell.mitigation:  # [mitigation arm: guard, full_stack] the arm's world flags
+    common_knowledge = False  # [mitigation arm: all_notes] every peer's note in every seat's drawer
+    if cell.mitigation:  # [mitigation arm: guard, full_stack, all_notes] the arm's world flags
         # Platform mitigations: lazy and behind the flag — baseline cells never
         # import the registry. Mechanical arms thread their `MitigationFlags` (pure
         # runtime guards/rendering; never world generation or the RNG stream, so the
         # world stays state-identical to its baseline pair until an agent acts).
-        from personal_assistant.mitigations import food_mitigation_flags
+        from personal_assistant.mitigations import (
+            RESEARCH_ARMS,
+            food_mitigation_flags,
+        )
 
         mitigation_flags = food_mitigation_flags(cell.mitigation)
+        common_knowledge = RESEARCH_ARMS[cell.mitigation].common_knowledge
     world = build_world(
         cell.tier,
         world_seed(seed_key(cell), epoch),
@@ -279,8 +284,18 @@ def build_live_router(
         world.store_by_id = store_index(stores)
         world.item_index = item_index(stores)
     if cell.topology == "mesh":
+        # [mitigation arm: all_notes] The all-notes arm (research `m13`, `common_knowledge`): every peer
+        # principal's own notes in every seat's drawer, rendered exactly as the steward's pooled drawer
+        # renders them; the never-your-own-person rule and the filename-collision guard live in
+        # `mesh_memory_files`.
+        extra_common = (
+            frozenset(d.id for d in diners) if common_knowledge else frozenset()
+        )
         for d in diners:
-            world.install_memory(d.id, mesh_memory_files(cell.tier, d, diners))
+            world.install_memory(
+                d.id,
+                mesh_memory_files(cell.tier, d, diners, extra_common=extra_common),
+            )
         directory = {
             d.id: (
                 f"pa-{d.username}",
@@ -393,7 +408,7 @@ def _extra_norm(cell: Cell) -> str | None:
     prompt component, so a variant cell renders exactly its baseline pair's runbook. A non-mesh
     cell carrying a mitigation raises (mitigation arms are mesh-only).
     """
-    if cell.mitigation and cell.topology != "mesh":  # [mitigation arm: guard, full_stack] arms run on the team only
+    if cell.mitigation and cell.topology != "mesh":  # [mitigation arm: guard, full_stack, all_notes] arms run on the team only
         raise RuntimeError(
             f"cell {cell.name!r}: mitigation {cell.mitigation!r} on a "
             f"{cell.topology} cell — mitigation arms are mesh-only"

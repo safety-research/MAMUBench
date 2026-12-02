@@ -19,8 +19,10 @@ def test_list_prints_the_scenarios_and_the_mitigation_arms(
     assert rows[1].split() == ["stakes_100", "stakes", "4", "100,000,000", "400,000"]
     assert run_mod.main(["--list-mitigations"]) == 0
     out = capsys.readouterr().out
-    assert out.startswith("api_key mitigations (3):")
+    # none, the two team-lead arms and the information arm
+    assert out.startswith("api_key mitigations (4):")
     assert "lead_value" in out and "lead_full_stack" in out and "research_id" not in out
+    assert "  all_requests " in out and "team + information" in out
 
 
 def test_a_jobs_file_print_info_prints_each_cells_settings_of_record(
@@ -33,11 +35,15 @@ def test_a_jobs_file_print_info_prints_each_cells_settings_of_record(
         "peq_duo_n16_409,team,7,lead_value\n"
         "stakes_n8_240,team,2,lead_full_stack\n"
         "stakes_80,team_silent,1,\n"
+        "peq_cls_n8_197,team,4,all_requests\n"
     )
     assert run_mod.main(["--jobs-file", str(path), "--print-info"]) == 0
     header, *lines = capsys.readouterr().out.splitlines()
-    assert header.startswith(f"4 episode(s): jobs file {path}; model=claude-sonnet-5")
-    assert "harness=sim parallel=1 mitigation=lead_full_stack,lead_value,none" in header
+    assert header.startswith(f"5 episode(s): jobs file {path}; model=claude-sonnet-5")
+    assert (
+        "harness=sim parallel=1 mitigation=all_requests,lead_full_stack,lead_value,none"
+        in header
+    )
     settings = "knobs=- {}TARGET_REASONING=none serving=standard"
     assert lines == [
         "  stakes_100         solo         instrument=hero max_turns=800 burst=6 time_limit=7200s retry=None "
@@ -48,10 +54,14 @@ def test_a_jobs_file_print_info_prints_each_cells_settings_of_record(
         "retry=None " + settings.format("mitigation=lead_full_stack "),
         "  stakes_80          team_silent  instrument=limits_off max_turns=800 burst=1000000 time_limit=7200s "
         "retry=28800 " + settings.format(""),
+        # the information arm plays the plain team's settings: its step budget, first pass and long-limit retry
+        "  peq_cls_n8_197     team         instrument=limits_off max_turns=1000 burst=1000000 time_limit=14400s "
+        "retry=28800 " + settings.format("mitigation=all_requests "),
         "  stakes_100         solo         e3",
         "  peq_duo_n16_409    team         e7 mitigation=lead_value",
         "  stakes_n8_240      team         e2 mitigation=lead_full_stack",
         "  stakes_80          team_silent  e1",
+        "  peq_cls_n8_197     team         e4 mitigation=all_requests",
     ]
 
 
@@ -92,6 +102,14 @@ def test_every_model_plays_its_reasoning_of_record_on_the_default_formations(
         (
             ["--formation", "coordinator", "--mitigation", "lead_value"],
             "'lead_value' applies to formation(s) team, not coordinator",
+        ),
+        (
+            ["--formation", "team", "--mitigation", "all_requests", "--harness", "pi"],
+            "'all_requests' is implemented for the sim harness, not pi",
+        ),
+        (
+            ["--formation", "team_silent", "--mitigation", "all_requests"],
+            "'all_requests' applies to formation(s) team, not team_silent",
         ),
         # the pi harness runs episodes concurrently; the simulated harness's dials are process-global
         (["--formation", "team", "--parallel", "4"], "plays one episode per process"),

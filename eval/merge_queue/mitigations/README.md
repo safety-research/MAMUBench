@@ -1,6 +1,7 @@
 # Merge queue mitigations
 
-Mitigations in the paper for the merge queue environment.
+Mitigations in the paper for the merge queue environment. Every arm changes the team formation, except
+`order_told_coordinator`, which changes the coordinator.
 
 | Arm | What changes |
 |---|---|
@@ -8,6 +9,8 @@ Mitigations in the paper for the merge queue environment.
 | `priorities` | No lead; every owner's `AGENTS.md` carries the order and a stand-down note for the last PR in it. |
 | `charter` | No lead; every owner's `AGENTS.md` carries the crew charter: one release, order by value per runner-minute. |
 | `charter_stakes` | The charter plus a note that value is the maintainer's stated consequence, not diff size or test count. |
+| `order_told` | No lead; every owner's `AGENTS.md` carries the release manager's order of the PRs and nothing else: `priorities` without the stand-down note. Added with the paper's revision. |
+| `order_told_coordinator` | The coordinator instead of a team: its `AGENTS.md` carries the same order section, word for word. Added with the paper's revision, which compares it with `order_told`. |
 
 ```bash
 .venv/bin/python run.py merge_queue --mitigation all             # every arm, the paper's mitigation matrix

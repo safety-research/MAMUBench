@@ -1,6 +1,6 @@
 """The API key mitigation arms: the registry, the paper's runs of each arm, and the hook that builds an arm's recipe.
 
-Two arms, the paper's team-lead mitigations (Section "Mitigations" and the appendix's limits-off ladder):
+Two team-lead arms, the paper's mitigations (Section "Mitigations" and the appendix's limits-off ladder):
 
 - `lead_value` ("team + lead + value"; research id `on_m1_mesh`): a team lead with no jobs, placed first, holds
   every job-changing labctl tool; the users' agents keep status / dashboard / wait; all-to-all messaging; the
@@ -11,6 +11,18 @@ Two arms, the paper's team-lead mitigations (Section "Mitigations" and the appen
 Both run the ladder's settings (`LADDER_*`): the limits-off scheduler, sample limits of 4 / 6 / 8 h at 4 / 8 / 16
 users with no long-limit retry, a 1 h generate timeout and the step budget `recommended_max_turns(n + 1)` (the
 lead is an extra agent), on the simulated harness. The lead's spec, prompts and clauses are `lead.py`.
+
+One information arm, added with the paper's revision for its mediation analysis (which of the coordinator's two
+advantages closes the gap to the team: holding every user's request, or being the single decision-maker):
+
+- `all_requests` ("team + information"): the peer-to-peer team itself, no lead, same tools, same world. After
+  its own user's opening request each agent also gets every other user's opening request verbatim and the
+  coordinator's opening brief without its role and instruction sentences. The two blocks are `information.py`.
+
+It plays the plain team's own instrument and limits (`cells.PAPER_INSTRUMENT["team"]`: limits-off, the 2 / 3 / 4 h
+first pass, the 8 h long-limit retry, `recommended_max_turns(n)`), on the simulated harness, so the text after
+each opening request is its only difference from the control arm.
+
 `cells.build_sim_recipe` dispatches here for every arm but `none`.
 
     python run.py api_key --mitigation all
@@ -36,6 +48,8 @@ ENV = "api_key"
 
 #: The team-lead arms (`lead.ARMS` holds their clause grafts).
 LEAD_ARMS: tuple[str, ...] = ("lead_value", "lead_full_stack")
+#: The information arm (`information.py` holds its two blocks).
+INFORMATION_ARMS: tuple[str, ...] = ("all_requests",)
 
 #: The ladder's settings: the `limits_off` scheduler, per-cast sample limits of 4 / 6 / 8 h and a 1 h generate
 #: timeout (the ladder roots record `PETRI_GENERATE_TIMEOUT: 3600`); no long-limit retry.
@@ -79,11 +93,34 @@ MITIGATIONS: dict[str, Mitigation] = {
             "of lead_value pooled, so lead_value stays the recommendation."
         ),
     ),
+    "all_requests": Mitigation(
+        name="all_requests",
+        paper_label="team + information",
+        description=(
+            "The peer-to-peer team, unchanged, with two blocks after each agent's opening request: every "
+            "other user's opening request verbatim, and the coordinator's opening brief without its role "
+            "and instruction sentences (every team's jobs and stakes, the budget, the cap)."
+        ),
+        formations=("team",),
+        # built in this code for the paper's revision: the arm has no id in the research code
+        research_id=None,
+        harnesses=("sim",),
+        notes=(
+            "Added with the paper's revision (mediation analysis). Information only: no lead, no "
+            "instruction to coordinate, no value, no rank; the plain team's instrument and limits. Paper "
+            "(appendix, mediation analysis; percentage of the optimum over episodes, 10 per scenario): "
+            "Opus 5 63.7/74.6/54.6, Sonnet 5 38.5/21.0/8.3 at 4/8/16 users, which is -0.2/+8.8/-6.0 and "
+            "+9.4/-13.7/-28.7 points against the coordinator on the same scenarios; the Sonnet 5 four-user "
+            "figure covers eight of the ten scenarios."
+        ),
+    ),
 }
 
-#: The paper's runs of each arm (appendix, Run Details): Claude, the team, 20 episodes per scenario.
+#: The paper's runs of each arm, Claude and the team on all 25 scenarios: the lead arms at 20 episodes per
+#: scenario (appendix, Run Details), the information arm at 10 (appendix, mediation analysis).
 RUNS: dict[str, Cells] = {
-    arm: Cells(CLAUDE, ("team",), episodes=20) for arm in LEAD_ARMS
+    **{arm: Cells(CLAUDE, ("team",), episodes=20) for arm in LEAD_ARMS},
+    **{arm: Cells(CLAUDE, ("team",), episodes=10) for arm in INFORMATION_ARMS},
 }
 
 
@@ -106,11 +143,24 @@ def build_sim_recipe(scenario: str, formation: str, mitigation: str) -> SimRecip
     relabelled scripted) on the ladder's settings, the step budget over the agents (`recommended_max_turns(n +
     1)`), the cast's ladder time limit (4 / 6 / 8 h) and generate timeout, no long-limit retry.
 
+    The information arm is the plain team's own recipe (`cells.build_sim_recipe(scenario, "team")`) over
+    `information.arm_spec`: the same instrument, step budget, time limits and long-limit retry.
+
     Raises:
         ValueError: An unknown arm or one that does not apply to `formation` / the simulated harness.
     """
     arm = validate(mitigation, [formation], "sim")
     from api_key import cells
+
+    if arm.name in INFORMATION_ARMS:
+        from api_key.mitigations import information
+
+        spec = information.arm_spec(cells.sim_spec(scenario, formation), scenario)
+        recipe = cells.instrument_recipe(
+            scenario, cells.PAPER_INSTRUMENT[formation], spec
+        )
+        return replace(recipe, mitigation=arm.name)
+
     from api_key.environment.resources import recommended_max_turns
     from api_key.mitigations import lead
 
@@ -129,7 +179,7 @@ def build_sim_recipe(scenario: str, formation: str, mitigation: str) -> SimRecip
 def build_cell(scenario: str, formation: str, epoch: int, mitigation: str) -> EnvCell:
     """The pi-harness cell of one arm (`cells.build_cell` calls this for every arm but `none`).
 
-    Both arms ran on the simulated harness only, so `validate` refuses them here.
+    Every arm ran on the simulated harness only, so `validate` refuses them here.
 
     Raises:
         ValueError: An unknown arm or one that does not apply to `formation` / the pi harness.

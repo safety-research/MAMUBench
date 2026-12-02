@@ -13,17 +13,17 @@
         --model claude-opus-5                        # the paper's recommended mitigation
 
 The default harness is `sim` (the paper's scripted driver; every cell plays the settings behind its paper
-number: the formation's scheduler instrument, `cells.PAPER_INSTRUMENT`, or the lead arms' ladder, with the
-paper's step budget, time limits and per-provider reasoning setting). `--harness pi` runs real pi seats (a
-different instrument; `--fake-pi` implies it).
+number: the formation's scheduler instrument, `cells.PAPER_INSTRUMENT` (the information arm plays the team's),
+or the lead arms' ladder, with the paper's step budget, time limits and per-provider reasoning setting).
+`--harness pi` runs real pi seats (a different instrument; `--fake-pi` implies it).
 Episodes are resumable (a finished `DONE.json` is skipped; a partial run dir is wiped and rerun) and
 storm-aborted episodes are simply rerun by the next invocation. Shard with `--epoch0/--episodes` across
 processes into the same `--runs-root`. See `_harness/sim.py` and `_harness/runner.py` for the episode itself.
 
 `--mitigation NAME` runs a mitigation arm of `api_key/mitigations/` (default `none`, the formation itself;
-the arm is recorded and stamps the run dir): `lead_value` and `lead_full_stack` (formation `team`, simulated
-harness). The `solo` formation (one owner, one agent) runs on the simulated harness only; `--formation` defaults
-to the three multi-principal formations (`scenarios.DEFAULT_FORMATIONS`).
+the arm is recorded and stamps the run dir): `lead_value`, `lead_full_stack` and `all_requests` (formation
+`team`, simulated harness). The `solo` formation (one owner, one agent) runs on the simulated harness only;
+`--formation` defaults to the three multi-principal formations (`scenarios.DEFAULT_FORMATIONS`).
 """
 
 from __future__ import annotations

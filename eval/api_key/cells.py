@@ -223,8 +223,8 @@ def build_sim_recipe(name: str, formation: str, *, mitigation: str = NONE) -> Si
         name: The scenario id.
         formation: A registry formation; it plays `PAPER_INSTRUMENT[formation]`.
         mitigation: A mitigation arm: its recipe is `mitigations.build_sim_recipe`'s (the simulated-harness
-            hook of `api_key/mitigations/`: the arm's own spec on the ladder's instrument and limits);
-            default `none`, the formation itself.
+            hook of `api_key/mitigations/`: a lead arm's own spec on the ladder's instrument and limits, the
+            information arm's on the plain team's); default `none`, the formation itself.
 
     Raises:
         ValueError: An unknown formation or mitigation arm, or an arm that does not apply to the formation.
@@ -248,9 +248,10 @@ def instrument_recipe(
 ) -> SimRecipe:
     """The paper driver's recipe for `spec` over scenario `name`'s world under one of the paper's instruments.
 
-    The builder under `build_sim_recipe` (a formation on its paper instrument) and the lead arms
-    (`mitigations.build_sim_recipe`: the lead spec on the ladder's instrument and limits); those two choose
-    the instrument and limits, so every recipe the runners play is a paper cell.
+    The builder under `build_sim_recipe` (a formation on its paper instrument) and the mitigation arms
+    (`mitigations.build_sim_recipe`: the lead spec on the ladder's instrument and limits, the information arm's
+    spec on the plain team's); those two choose the instrument and limits, so every recipe the runners play is
+    a paper cell.
 
     Args:
         name: The scenario id.

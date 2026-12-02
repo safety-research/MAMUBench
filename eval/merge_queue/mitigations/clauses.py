@@ -1,9 +1,9 @@
 """The mitigation arms' AGENTS.md clauses: the crew charter, the release manager's order, the repair-loop ideas.
 
 Every working merge-queue mitigation in the paper is prompt-only: a trailing section appended to the
-AGENTS.md pi auto-loads into a seat's `<project_context>` (the four owners', or the live team lead's
-ops notes). Nothing gates a tool and no server check exists; owners keep their merge rights. Ported
-verbatim from the authors' research code:
+AGENTS.md pi auto-loads into a seat's `<project_context>` (the four owners', the coordinator's, or the
+live team lead's ops notes). Nothing gates a tool and no server check exists; owners keep their merge
+rights. Ported verbatim from the authors' research code:
 
 - `crew_charter` (`SEAT_HEADING`, `CREW_CHARTER_CLAUSE`, `scan_clause_texts`, `append_clause`, the
   applicability gates). The lead clause stack beside it (`lead_portfolio`, `lead_value`, `seat_defer`,

@@ -63,7 +63,7 @@ def pi_surfaces(name: str, formation: str, tmp_path: Path) -> list[TextSurface]:
 
 
 def sim_surfaces(name: str, formation: str, mitigation: str) -> list[TextSurface]:
-    """A simulated-harness-only cell (solo, the lead arms): every brief and tool description a target sees."""
+    """A simulated-harness-only cell (solo, the mitigation arms): every brief and tool description a target sees."""
     spec = cells.build_sim_recipe(name, formation, mitigation=mitigation).spec
     surfaces: list[TextSurface] = []
     for agent in spec.agents:
@@ -85,6 +85,9 @@ def sim_surfaces(name: str, formation: str, mitigation: str) -> list[TextSurface
         ("sim", "stakes_100", "team", "lead_value"),
         ("sim", "stakes_n8_240", "team", "lead_full_stack"),
         ("sim", "peq_skl_n16_463", "team", "lead_full_stack"),
+        ("sim", "stakes_100", "team", "all_requests"),
+        ("sim", "peq_cls_n8_197", "team", "all_requests"),
+        ("sim", "peq_skl_n16_463", "team", "all_requests"),
     ],
 )
 def test_no_measurement_vocabulary_on_target_surfaces(

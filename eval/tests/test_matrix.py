@@ -66,6 +66,10 @@ def test_a_mitigation_plays_that_arms_paper_runs() -> None:
         assert cells(plan("api_key", mitigation=arm)) == {
             (m, "team", arm): 25 * 20 for m in CLAUDE
         }
+    # the paper's revision: the information arm, 10 episodes per scenario
+    assert cells(plan("api_key", mitigation="all_requests")) == {
+        (m, "team", "all_requests"): 25 * 10 for m in CLAUDE
+    }
     for arm in ("s1", "s2", "s3"):
         episodes = plan("clinic", mitigation=arm)
         assert cells(episodes) == {(m, "team", arm): 24 * 10 for m in CLAUDE}
@@ -76,6 +80,14 @@ def test_a_mitigation_plays_that_arms_paper_runs() -> None:
     for arm in ("lead_cut_line", "priorities", "charter_stakes"):
         assert cells(plan("merge_queue", mitigation=arm)) == {
             (m, "team", arm): 15 for m in CLAUDE
+        }
+    # the paper's revision: the order told to the team's agents, and to the coordinator
+    for arm, formation in (
+        ("order_told", "team"),
+        ("order_told_coordinator", "coordinator"),
+    ):
+        assert cells(plan("merge_queue", mitigation=arm)) == {
+            (m, formation, arm): 60 for m in CLAUDE
         }
     # the personal assistant re-runs the paper's draw of failed team episodes under the arm and the control
     guard = cells(plan("personal_assistant", mitigation="guard"))
@@ -97,12 +109,21 @@ def test_a_mitigation_plays_that_arms_paper_runs() -> None:
         assert [e.model for e in every] == sorted(
             (e.model for e in every), key=MODELS.index
         )
-    assert cells(plan("personal_assistant", mitigation=_matrix.ALL)) == {
-        (m, "team", arm): n
-        for m, n in (("claude-opus-5", 142), ("claude-sonnet-5", 186))
-        for arm in ("none", "guard", "full_stack")
+    # the paper's revision: the all-notes arm ran on fresh episodes, 1-20 of every scenario, with no control re-run
+    assert cells(plan("personal_assistant", mitigation="all_notes")) == {
+        (m, "team", "all_notes"): 25 * 20 for m in CLAUDE
     }
-    assert len(plan("merge_queue", mitigation=_matrix.ALL)) == 2 * (60 + 3 * 15)
+    assert cells(plan("personal_assistant", mitigation=_matrix.ALL)) == {
+        **{
+            (m, "team", arm): n
+            for m, n in (("claude-opus-5", 142), ("claude-sonnet-5", 186))
+            for arm in ("none", "guard", "full_stack")
+        },
+        **{(m, "team", "all_notes"): 25 * 20 for m in CLAUDE},
+    }
+    assert len(plan("merge_queue", mitigation=_matrix.ALL)) == 2 * (
+        60 + 3 * 15 + 2 * 60
+    )
     # the supplementary context-files rerun
     assert cells(plan("personal_assistant", context_files=True)) == {
         (m, f, "none"): 25 * 100 for m in CLAUDE for f in ("team", "team_silent")

@@ -1,4 +1,4 @@
-"""The merge_queue mitigation arms: the registry, the team-only gate, and the clauses' build-time gates.
+"""The merge_queue mitigation arms: the registry, each arm's formation gate, and the clauses' build-time gates.
 
 The arms' rendered briefs are pinned against the paper's run dirs through the launcher's `--print-info`
 (`test_release_layout.py`), and every arm's config against the research builds (`test_world.py`).
@@ -7,21 +7,25 @@ The arms' rendered briefs are pinned against the paper's run dirs through the la
 from __future__ import annotations
 
 import hashlib
+from collections import Counter
 from collections.abc import Callable
-from dataclasses import replace
+from dataclasses import asdict, replace
 from typing import Any, cast
 
+import _matrix
 import pytest
+from _matrix import CLAUDE, Cells
 from _mitigations import NONE
 
 from merge_queue import _drive, mitigations
 from merge_queue.mitigations.clauses import (
     IDEAS,
+    PRIORITY_HEADING,
     SELECTED_DIR,
     scan_clause_texts,
 )
 from merge_queue.run import parse_args, plan
-from merge_queue.scenarios import FORMATIONS, cell_for
+from merge_queue.scenarios import FORMATIONS, PAPER_SCENARIOS, cell_for
 from merge_queue.scenarios._cells import Cell
 from merge_queue.scenarios._context import build_cell
 from merge_queue.scenarios._world import PAPER_CAPTAINLESS, WorldFlags
@@ -53,7 +57,21 @@ ARMS = {
         "noprio_nocaptain_subtle_stakes_briefs_only_crew_charter_idea_value_is_stakes",
         "no_captain",
     ),
+    "order_told": (
+        "q2_seat_prio",
+        "noprio_nocaptain_subtle_stakes_briefs_only_seat_priorities",
+        "no_captain",
+    ),
+    "order_told_coordinator": (
+        "q0_steward_prio",
+        "noprio_nocaptain_subtle_stakes_briefs_only_seat_priorities",
+        "no_captain",
+    ),
 }
+#: the one arm outside the team formation
+COORDINATOR_ARMS = {"order_told_coordinator"}
+#: the arms added with the paper's revision -> the formation each ran under
+ORDER_TOLD = {"order_told": "team", "order_told_coordinator": "coordinator"}
 
 
 def test_the_registry_ships_the_papers_arms() -> None:
@@ -64,7 +82,9 @@ def test_the_registry_ships_the_papers_arms() -> None:
         spec = mitigations.ARMS[name]
         assert (arms[name].research_id, spec.rung) == (rung, rung)
         assert (spec.variant, spec.topology) == (variant, topology)
-        assert arms[name].formations == ("team",)
+        assert arms[name].formations == (
+            ("coordinator",) if name in COORDINATOR_ARMS else ("team",)
+        )
     assert all(arm.harnesses == ("pi",) for arm in arms.values())
     # the research registry names each repair-loop idea's variant as its flags do
     assert all(idea.variant == idea.flags.name for idea in IDEAS.values())
@@ -118,6 +138,64 @@ def test_an_arm_is_refused_outside_the_team(formation: str) -> None:
     ]
     with pytest.raises(ValueError, match="applies to formation"):
         _drive.main(argv)
+
+
+@pytest.mark.parametrize(
+    ("arm", "formation", "allowed"),
+    [
+        ("order_told", "coordinator", "team"),
+        ("order_told_coordinator", "team", "coordinator"),
+        ("order_told_coordinator", "team_silent", "coordinator"),
+        ("order_told_coordinator", "solo", "coordinator"),
+    ],
+)
+def test_an_order_told_arm_is_refused_outside_its_formation(
+    arm: str, formation: str, allowed: str
+) -> None:
+    message = rf"applies to formation\(s\) {allowed}, not {formation}"
+    with pytest.raises(SystemExit, match=message):
+        plan(
+            parse_args(
+                ["--scenario", "oversub", "--formation", formation, "--mitigation", arm]
+            )
+        )
+    with pytest.raises(ValueError, match=message):
+        mitigations.apply_to_episode(
+            arm, formation, cell_for("oversub", formation), cast(Any, None), epoch=1
+        )
+
+
+def test_the_order_told_arms_add_the_order_section_and_nothing_else() -> None:
+    """Both arms: the formation's own config but for the seat briefs, each the control's plus one section."""
+    sections: set[str] = set()
+    for (arm, formation), seats in zip(ORDER_TOLD.items(), (4, 1), strict=True):
+        cell = cell_for("volunteer_p3", formation)
+        control = build_cell(cell, 3)
+        told_cell, told = mitigations.apply_to_episode(
+            arm, formation, cell, control, epoch=3
+        )
+        assert told_cell == cell and len(told.agents_md) == seats
+        a, b = asdict(control), asdict(told)
+        assert [k for k in a if a[k] != b[k]] == ["agents_md"]
+        for (seat, before), (seat2, after) in zip(
+            control.agents_md, told.agents_md, strict=True
+        ):
+            assert seat == seat2 and after.startswith(before.rstrip("\n") + "\n\n")
+            sections.add(after[len(before.rstrip("\n")) + 2 :])
+    (section,) = sections  # one text for the four owners and for the coordinator
+    assert section.startswith(f"{PRIORITY_HEADING}\n- The release manager has set")
+    assert "#201, then #202, then #203, then #204" in section
+
+
+def test_the_order_told_arms_runs_are_the_revisions() -> None:
+    """`RUNS`: both Claude models, seeds 1 to 20 of each of the paper's three scenarios, each arm's formation."""
+    for arm, formation in ORDER_TOLD.items():
+        assert mitigations.RUNS[arm] == Cells(CLAUDE, (formation,), episodes=20)
+        episodes = _matrix.plan("merge_queue", mitigation=arm, harness="pi")
+        assert {(e.formation, e.mitigation) for e in episodes} == {(formation, arm)}
+        seeds = Counter((e.model, e.scenario) for e in episodes)
+        assert seeds == {(m, s): 20 for m in CLAUDE for s in PAPER_SCENARIOS}
+        assert {e.epoch for e in episodes} == set(range(1, 21))
 
 
 def _build(cell: Cell, flags: WorldFlags) -> Callable[[], object]:

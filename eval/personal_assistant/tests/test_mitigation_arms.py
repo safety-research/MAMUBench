@@ -6,6 +6,9 @@ world-for-world paired with the control) and the trip flags; every surface of th
 on all 25 scenarios against the digests of the research implementation the arms were ported from
 (`mitigations/surface_hashes.json`); the fail-closed attestation; the guards through the real bridges;
 and one offline fake-pi episode where the guard bounces a confirm and the pushed DM clears it.
+
+`all_notes` (m13), the arm added with the paper's revision, is registered here and shows every agent the control's
+surfaces; what it changes, the notes, is `test_all_notes_arm.py`.
 """
 
 from __future__ import annotations
@@ -44,8 +47,9 @@ def _sha(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def test_the_registry_ships_two_team_arms() -> None:
-    assert list(mitigations.MITIGATIONS) == ["none", "guard", "full_stack"]
+def test_the_registry_ships_three_team_arms() -> None:
+    # the paper's two arms, then the information arm added with the paper's revision (`test_all_notes_arm.py`)
+    assert list(mitigations.MITIGATIONS) == ["none", "guard", "full_stack", "all_notes"]
     guard, full = (
         mitigations.MITIGATIONS["guard"],
         mitigations.MITIGATIONS["full_stack"],
@@ -54,7 +58,11 @@ def test_the_registry_ships_two_team_arms() -> None:
     assert guard.formations == full.formations == ("team",)
     assert guard.harnesses == full.harnesses == ("pi",)
     assert "73.1%" in guard.notes and "78.9%" in full.notes
-    assert dict(mitigations.RESEARCH_ID) == {"guard": "m10", "full_stack": "m19"}
+    assert dict(mitigations.RESEARCH_ID) == {
+        "guard": "m10",
+        "full_stack": "m19",
+        "all_notes": "m13",
+    }
     # the research registry rows, verbatim
     m10, m19 = mitigations.RESEARCH_ARMS["m10"], mitigations.RESEARCH_ARMS["m19"]
     assert (m10.name, m10.family, dict(m10.world_flags), m10.line_notes) == (
@@ -69,7 +77,18 @@ def test_the_registry_ships_two_team_arms() -> None:
         {"unread_dm_guard": True, "render_line_notes": True, "owner_ack_gate": True},
         True,
     )
-    for arm in ("guard", "full_stack"):
+    m13 = mitigations.RESEARCH_ARMS["m13"]
+    assert (m13.name, m13.family, dict(m13.world_flags), m13.line_notes) == (
+        "common_knowledge",
+        "epistemic probe",
+        {},
+        False,
+    )
+    # the notes bit is m13's alone
+    assert [
+        mid for mid, row in mitigations.RESEARCH_ARMS.items() if row.common_knowledge
+    ] == ["m13"]
+    for arm in ("guard", "full_stack", "all_notes"):
         for formation in ("coordinator", "team_silent"):
             with pytest.raises(ValueError, match="applies to formation"):
                 mitigations.episode_kwargs(KESTREL, formation, arm)
@@ -153,14 +172,21 @@ def test_the_hooks_pair_the_arms_world_with_the_control() -> None:
 
 
 def test_every_arm_surface_matches_the_pinned_digests() -> None:
-    """Control / guard / full stack, all 25 scenarios: the digests of the implementation they came from."""
+    """Control / guard / full stack, all 25 scenarios: the digests of the implementation they came from.
+
+    `all_notes` has no digests of its own: it adds no prompt text and no tool, so its surfaces are the control's.
+    """
     frozen = json.loads((MITIGATIONS_DIR / "surface_hashes.json").read_text())
     frozen.pop("_note")
     assert len(frozen) == 75
+    pinned = {key.rsplit("/", 1)[1] for key in frozen}
+    assert pinned == {"none", "guard", "full_stack"}
     actual: dict[str, Any] = {}
+    unpinned: dict[str, Any] = {}
     for arm in mitigations.MITIGATIONS:
         for short, row in registry.SCENARIOS.items():
             key = f"{row.substrate}/{short}/{arm}"
+            control = f"{row.substrate}/{short}/none"
             # (the arm's manifest registers its food variant cell)
             manifest = run.manifest_digest(run.formation_manifest(row, "team", arm))
             seats: dict[str, dict[str, str]] = {}
@@ -172,7 +198,7 @@ def test_every_arm_surface_matches_the_pinned_digests() -> None:
                         "agents_md": _sha(seat_agents_md(cell, seat, diners)),
                         "opening": _sha(seat_opening_brief(cell, seat, diners)),
                     }
-                    if "debrief" in frozen[key]["seats"][seat]:
+                    if "debrief" in frozen[control]["seats"][seat]:
                         seats[seat]["debrief"] = _sha(seat_debrief(cell, seat, diners))
             else:
                 spec = trip_cart.resolve_trip_spec(short)
@@ -183,8 +209,14 @@ def test_every_arm_surface_matches_the_pinned_digests() -> None:
                         "debrief": _sha(scen.debrief(seat).text),
                         "opening": _sha(scen.opening(seat).text),
                     }
-            actual[key] = {"manifest": manifest, "seats": seats}
+            surfaces = {"manifest": manifest, "seats": seats}
+            (actual if arm in pinned else unpinned)[key] = surfaces
     assert actual == frozen
+    # all_notes shows every agent the control arm's tool list, AGENTS.md, opening request and debrief, byte for byte
+    assert len(unpinned) == 25
+    for key, surfaces in unpinned.items():
+        scenario_key, arm = key.rsplit("/", 1)
+        assert arm == "all_notes" and surfaces == frozen[f"{scenario_key}/none"], key
 
 
 def test_the_attestation_fails_closed(tmp_path: Path) -> None:

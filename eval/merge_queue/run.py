@@ -33,8 +33,9 @@ appendix switches thinking off for the merge queue. Keys come from the shell or 
 (shell exports win).
 
 `--mitigation NAME` runs an arm of `merge_queue/mitigations/` (default `none`, the formation itself; the
-arms apply to the `team` formation on the paper's world): the run dir is `<cell>__mit-<name>__<model>__e<N>`
-and its `config.json` records the arm (and a lead arm's `__live_captain` cell).
+arms apply to the `team` formation on the paper's world, `order_told_coordinator` to the `coordinator`
+formation): the run dir is `<cell>__mit-<name>__<model>__e<N>` and its `config.json` records the arm (and a
+lead arm's `__live_captain` cell).
 
 `--print-info --render-to DIR` builds every planned episode exactly as its `_drive.py` process would (the same
 argv) and writes `DIR/<run dir>/config.json` and `DIR/<run dir>/<seat>/AGENTS.md`: the record and the briefs

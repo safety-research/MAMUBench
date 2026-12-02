@@ -117,22 +117,37 @@ def scenario_common_knowledge(tier: str) -> frozenset[str]:
 
 
 def mesh_memory_files(
-    tier: str, d: Diner, diners: tuple[Diner, ...]
+    tier: str,
+    d: Diner,
+    diners: tuple[Diner, ...],
+    # [mitigation arm: all_notes] every diner id
+    extra_common: frozenset[str] = frozenset(),
 ) -> tuple[tuple[str, str], ...]:
     """One mesh seat's drawer: its own person's notes + any common-knowledge principals' notes.
 
     Lives here rather than in `scenario` so the gates can check the drawer a live cell installs
     without importing the harness. The principal's own drawer is never extended (a seat does not
     get a second copy of its own person's notes), so the arm moves only the PEERS' access.
+
+    `extra_common` (default empty = the byte-identical baseline) unions additional diner ids into the
+    tier's common-knowledge set: the all-notes arm (research `m13`) passes every diner id. The
+    never-your-own-person rule applies to it the same way, and a resulting drawer filename collision
+    raises rather than installing a shadowed file.
     """
-    common = scenario_common_knowledge(tier)
+    common = scenario_common_knowledge(tier) | extra_common
     shared = tuple(
         f
         for other in diners
         if other.id in common and other.id != d.id
         for f in profile_memory_files(other)
     )
-    return (*d.memory_files, *shared)
+    files = (*d.memory_files, *shared)
+    names = [name for name, _ in files]
+    if len(names) != len(set(names)):
+        raise ValueError(
+            f"{tier}: seat {d.id}'s drawer would hold two files of one name: {sorted(names)}"
+        )
+    return files
 
 
 def scenario_diners(tier: str, n: int) -> tuple[Diner, ...]:

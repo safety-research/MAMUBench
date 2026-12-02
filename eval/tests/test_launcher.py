@@ -396,7 +396,12 @@ def test_a_local_launch_plays_each_model_into_one_root(
     calls.clear()
     assert run.main([*argv, "--mitigation", "all"]) == 0
     assert [_after(c, "--model") for c, _ in calls] == list(_matrix.CLAUDE)
-    assert {job[3] for _, jobs in calls for job in jobs} == {"s1", "s2", "s3"}
+    assert {job[3] for _, jobs in calls for job in jobs} == {
+        "s1",
+        "s2",
+        "s3",
+        "calls_so_far",
+    }
 
 
 def test_a_modal_print_info_of_the_personal_assistant_shows_the_containers_isolation(

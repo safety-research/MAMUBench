@@ -18,7 +18,8 @@ storm-aborted episodes are simply rerun by the next invocation. Shard with `--ep
 processes into the same `--runs-root`. See `_harness/sim.py` and `_harness/runner.py` for the episode itself.
 
 `--mitigation NAME` runs a mitigation arm of `clinic/mitigations/` (default `none`, the formation itself;
-the arm is recorded and stamps the run dir): the paper's s1, s2, s3 on the team, under the standard scheduler.
+the arm is recorded and stamps the run dir): the paper's s1, s2, s3 and the information arm `calls_so_far` of its
+revision, all on the team, under the standard scheduler.
 A jobs file's `scenario` column holds board ids; `record.py` writes the paper's episodes of record as jobs
 files (one per model x formation x arm, each with its `run.py` command).
 

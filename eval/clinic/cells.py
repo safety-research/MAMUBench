@@ -224,7 +224,8 @@ PAPER_INSTRUMENT: dict[str, str] = {
 }
 #: The clinic mitigation arms (s1 = registry `r2_stack_s3`, s2 = `r2_stack_s5`, s3 = `r2_stack_s11`, all 24
 #: scenarios x episodes 1-10, Opus and Sonnet) ran `standard` with the knobs above (their `run_settings.json`
-#: equal `KNOBS_OF_RECORD`); their control is the paper's formation cells.
+#: equal `KNOBS_OF_RECORD`); their control is the paper's formation cells. The information arm `calls_so_far`
+#: (added with the paper's revision; all 24 scenarios, Sonnet on episodes 1-20 and Opus on 1-5) ran the same knobs.
 MITIGATION_INSTRUMENT = "standard"
 
 
